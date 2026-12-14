@@ -14,14 +14,25 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
+def _normalize_database_url(raw_url: str) -> str:
+    """Normalize Render/Heroku postgres:// or postgresql:// URLs to use psycopg v3."""
+    if raw_url.startswith("postgres://"):
+        return raw_url.replace("postgres://", "postgresql+psycopg://", 1)
+    if raw_url.startswith("postgresql://") and "+psycopg" not in raw_url:
+        return raw_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return raw_url
+
+
+database_url = _normalize_database_url(settings.DATABASE_URL)
+
 connect_args = (
     {"check_same_thread": False}
-    if settings.DATABASE_URL.startswith("sqlite")
+    if database_url.startswith("sqlite")
     else {}
 )
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
     future=True,
