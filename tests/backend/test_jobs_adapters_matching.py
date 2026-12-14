@@ -206,3 +206,16 @@ def test_eligibility_branch_fairness_and_match_score_weights():
     assert scored.breakdown.weights["technical_skills"] == 0.40
     assert scored.breakdown.weights["educational_qualification"] == 0.20
     assert scored.breakdown.technical_skills == pytest.approx(66.7, abs=0.2)
+
+
+def test_discover_endpoint_handles_all_sources_without_query_object_crash(test_client):
+    client, _ = test_client
+    with patch("app.agents.job_discovery_agent.JobDiscoveryAgent.discover_live_jobs", new_callable=AsyncMock) as mock_disc:
+        mock_disc.return_value = ([], [])
+        resp = client.post(
+            "/api/v1/jobs/discover",
+            json={"query": "software", "country": "India", "refresh_live": True, "limit": 20},
+        )
+    assert resp.status_code == 200, resp.text
+    assert "jobs" in resp.json()
+    assert "total_count" in resp.json()

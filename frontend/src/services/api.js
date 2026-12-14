@@ -55,7 +55,8 @@ export const profileService = {
 export const jobsService = {
   getSourcesStatus: () => apiClient.get('/jobs/sources-status').then((r) => r.data),
   list: (params) => apiClient.get('/jobs', { params }).then((r) => r.data),
-  discover: (payload) => apiClient.post('/jobs/discover', payload).then((r) => r.data),
+  discover: (payload) =>
+    apiClient.post('/jobs/discover', payload, { timeout: 60000 }).then((r) => r.data),
   recommended: (params) => apiClient.get('/jobs/recommended', { params }).then((r) => r.data),
   checkEligibility: (jobId, useAi = false) =>
     apiClient.post(`/jobs/${jobId}/eligibility`, null, { params: { use_ai: useAi } }).then((r) => r.data),

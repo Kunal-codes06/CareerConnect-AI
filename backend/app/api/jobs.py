@@ -90,22 +90,21 @@ def get_sources_status():
     }
 
 
-@router.get("", response_model=JobDiscoveryResponse)
-def list_jobs(
-    query: str = Query(default="", max_length=200),
-    country: Optional[str] = Query(default=None, max_length=80),
-    city: Optional[str] = Query(default=None, max_length=80),
-    work_mode: Optional[str] = Query(default=None, max_length=40),
-    employment_type: Optional[str] = Query(default=None, max_length=40),
-    category: Optional[str] = Query(default=None, max_length=100),
-    source_name: Optional[str] = Query(default=None, max_length=60),
-    limit: int = Query(default=40, ge=1, le=100),
-    db: Session = Depends(get_db),
-):
-    """Search and filter verified jobs stored in the database (publicly readable on Explore Jobs)."""
+def _query_filtered_jobs(
+    db: Session,
+    query: str = "",
+    country: Optional[str] = None,
+    city: Optional[str] = None,
+    work_mode: Optional[str] = None,
+    employment_type: Optional[str] = None,
+    category: Optional[str] = None,
+    source_name: Optional[str] = None,
+    limit: int = 40,
+) -> JobDiscoveryResponse:
+    """Execute filtered job query against the database without FastAPI Query objects."""
     q = db.query(Job).filter(Job.is_active == True)  # noqa: E712
 
-    if query.strip():
+    if query and query.strip():
         term = f"%{query.strip()}%"
         q = q.filter(
             or_(
@@ -148,6 +147,32 @@ def list_jobs(
     )
 
 
+@router.get("", response_model=JobDiscoveryResponse)
+def list_jobs(
+    query: str = Query(default="", max_length=200),
+    country: Optional[str] = Query(default=None, max_length=80),
+    city: Optional[str] = Query(default=None, max_length=80),
+    work_mode: Optional[str] = Query(default=None, max_length=40),
+    employment_type: Optional[str] = Query(default=None, max_length=40),
+    category: Optional[str] = Query(default=None, max_length=100),
+    source_name: Optional[str] = Query(default=None, max_length=60),
+    limit: int = Query(default=40, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """Search and filter verified jobs stored in the database (publicly readable on Explore Jobs)."""
+    return _query_filtered_jobs(
+        db=db,
+        query=query,
+        country=country,
+        city=city,
+        work_mode=work_mode,
+        employment_type=employment_type,
+        category=category,
+        source_name=source_name,
+        limit=limit,
+    )
+
+
 @router.post("/discover", response_model=JobDiscoveryResponse)
 async def discover_live_jobs(
     payload: JobSearchRequest,
@@ -165,8 +190,8 @@ async def discover_live_jobs(
         force_refresh=payload.refresh_live,
     )
 
-    # Query back filtered results from DB
-    filtered = list_jobs(
+    filtered = _query_filtered_jobs(
+        db=db,
         query=payload.query,
         country=payload.country,
         city=payload.city,
@@ -174,7 +199,6 @@ async def discover_live_jobs(
         employment_type=payload.employment_type,
         category=payload.category,
         limit=payload.limit,
-        db=db,
     )
 
     unconfigured = [s.source for s in statuses if not s.configured]
