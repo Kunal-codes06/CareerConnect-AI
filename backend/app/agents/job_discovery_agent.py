@@ -93,12 +93,25 @@ class JobDiscoveryAgent:
         if "lever" in selected:
             tasks.append(self.lever.fetch_jobs(query=query))
 
-        results: List[AdapterFetchResult] = await asyncio.gather(*tasks) if tasks else []
+        raw_results = (
+            await asyncio.gather(*tasks, return_exceptions=True) if tasks else []
+        )
 
         statuses: List[SourceStatusItem] = []
         normalized_records: List[NormalizedJobRecord] = []
 
-        for res in results:
+        for res in raw_results:
+            if isinstance(res, Exception):
+                statuses.append(
+                    SourceStatusItem(
+                        source="external_source",
+                        configured=True,
+                        status="error",
+                        fetched_count=0,
+                        message=f"Source fetch failed unexpectedly: {str(res)}",
+                    )
+                )
+                continue
             statuses.append(
                 SourceStatusItem(
                     source=res.source,
@@ -116,19 +129,32 @@ class JobDiscoveryAgent:
     def upsert_deduplicated_jobs(
         self, db: Session, records: List[NormalizedJobRecord]
     ) -> List[Job]:
-        """Deduplicate normalized job records by hash and upsert into database."""
-        saved_jobs: List[Job] = []
-        seen_hashes_in_batch: Dict[str, Job] = {}
-        now = datetime.now(timezone.utc)
+        """Deduplicate normalized job records by hash and upsert in batch."""
+        if not records:
+            return []
 
+        deduped_by_hash: Dict[str, NormalizedJobRecord] = {}
         for rec in records:
             job_hash = compute_job_hash(
                 rec.title, rec.company_name, rec.original_url, rec.location_raw
             )
-            if job_hash in seen_hashes_in_batch:
-                continue
+            if job_hash not in deduped_by_hash:
+                deduped_by_hash[job_hash] = rec
 
-            existing = db.query(Job).filter(Job.source_job_hash == job_hash).first()
+        hashes = list(deduped_by_hash.keys())
+        existing_rows = (
+            db.query(Job).filter(Job.source_job_hash.in_(hashes)).all()
+        )
+        existing_by_hash: Dict[str, Job] = {
+            row.source_job_hash: row for row in existing_rows
+        }
+
+        now = datetime.now(timezone.utc)
+        saved_jobs: List[Job] = []
+        new_jobs: List[Job] = []
+
+        for job_hash, rec in deduped_by_hash.items():
+            existing = existing_by_hash.get(job_hash)
             if existing:
                 existing.description = rec.description
                 existing.description_plain = rec.description_plain
@@ -148,7 +174,6 @@ class JobDiscoveryAgent:
                 existing.publication_date = rec.publication_date
                 existing.is_active = True
                 existing.last_verified_at = now
-                seen_hashes_in_batch[job_hash] = existing
                 saved_jobs.append(existing)
             else:
                 new_job = Job(
@@ -180,11 +205,10 @@ class JobDiscoveryAgent:
                     is_active=True,
                     last_verified_at=now,
                 )
-                db.add(new_job)
-                seen_hashes_in_batch[job_hash] = new_job
+                new_jobs.append(new_job)
                 saved_jobs.append(new_job)
 
+        if new_jobs:
+            db.add_all(new_jobs)
         db.commit()
-        for job in saved_jobs:
-            db.refresh(job)
         return saved_jobs

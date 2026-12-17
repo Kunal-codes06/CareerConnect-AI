@@ -226,6 +226,14 @@ def recommend_companies_for_profile(
         prefs = profile.career_preferences or {}
         pref_countries.extend(str(c).strip().lower() for c in (prefs.get("preferred_countries") or []))
 
+    all_active_jobs = (
+        db.query(Job)
+        .filter(Job.is_active == True)  # noqa: E712
+        .order_by(Job.last_verified_at.desc())
+        .limit(250)
+        .all()
+    )
+
     recommendations: List[CompanyRecommendationResponse] = []
     for comp in companies:
         score = 25.0
@@ -248,15 +256,10 @@ def recommend_companies_for_profile(
             reasons.append("Operates hiring hubs in your preferred country/region.")
 
         # Attach ONLY genuine verified jobs from the Job table matching this company name
-        verified_jobs = (
-            db.query(Job)
-            .filter(
-                Job.is_active == True,  # noqa: E712
-                Job.company_name.ilike(f"%{comp.name.split('(')[0].strip()}%"),
-            )
-            .limit(5)
-            .all()
-        )
+        company_needle = comp.name.split("(")[0].strip().lower()
+        verified_jobs = [
+            j for j in all_active_jobs if company_needle in (j.company_name or "").lower()
+        ][:5]
 
         if not reasons:
             reasons.append(f"Relevant {comp.industry} employer for {comp.relevant_roles[0] if comp.relevant_roles else 'engineering'} roles.")

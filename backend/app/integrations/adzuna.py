@@ -99,7 +99,7 @@ class AdzunaAdapter:
 
         url = f"{self.BASE_URL}/{country_code}/search/{page}"
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.get(url, params=params)
                 resp.raise_for_status()
                 payload = resp.json()

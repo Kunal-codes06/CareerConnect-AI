@@ -57,7 +57,7 @@ class RemotiveAdapter:
 
         try:
             async with httpx.AsyncClient(
-                timeout=15.0,
+                timeout=10.0,
                 headers={"User-Agent": "CareerConnectAI/1.0 (+https://careerconnect.ai)"},
             ) as client:
                 resp = await client.get(self.ENDPOINT, params=params)

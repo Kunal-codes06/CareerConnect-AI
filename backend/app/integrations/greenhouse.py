@@ -121,7 +121,7 @@ class GreenhouseAdapter:
                     break
             return board_jobs, None
 
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with httpx.AsyncClient(timeout=6.0) as client:
             board_results = await asyncio.gather(
                 *(_fetch_board(client, token) for token in tokens[:8])
             )

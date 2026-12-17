@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, ExternalLink, Target } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { getApiErrorMessage, skillGapService } from '../services/api'
 import ErrorBanner from '../components/common/ErrorBanner'
 import StatusBadge from '../components/common/StatusBadge'
 
 export default function SkillGapPage() {
+  const { user } = useAuth()
   const [targetRole, setTargetRole] = useState('AI and Machine Learning Engineer')
+  const [aiConsent, setAiConsent] = useState(Boolean(user?.ai_processing_consent))
   const [report, setReport] = useState(null)
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(false)
@@ -31,7 +34,7 @@ export default function SkillGapPage() {
     try {
       const created = await skillGapService.analyze({
         target_role: targetRole,
-        ai_consent: true,
+        ai_consent: aiConsent,
       })
       setReport(created)
       setHistory((prev) => [created, ...prev])
@@ -51,18 +54,29 @@ export default function SkillGapPage() {
         </p>
       </div>
 
-      <form onSubmit={handleGenerate} className="card-surface p-5 flex flex-wrap gap-3 items-center">
-        <input
-          required
-          value={targetRole}
-          onChange={(e) => setTargetRole(e.target.value)}
-          placeholder="Target role (e.g., Backend Developer, Data Scientist, ML Engineer)"
-          className="flex-1 min-w-[240px] rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-        />
-        <button type="submit" disabled={loading} className="btn-primary">
-          <Target className="h-4 w-4" />
-          {loading ? 'Generating Roadmap...' : 'Analyze Skill Gap'}
-        </button>
+      <form onSubmit={handleGenerate} className="card-surface p-5 space-y-3">
+        <div className="flex flex-wrap gap-3 items-center">
+          <input
+            required
+            value={targetRole}
+            onChange={(e) => setTargetRole(e.target.value)}
+            placeholder="Target role (e.g., Backend Developer, Data Scientist, ML Engineer)"
+            className="flex-1 min-w-[240px] rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+          />
+          <button type="submit" disabled={loading} className="btn-primary">
+            <Target className="h-4 w-4" />
+            {loading ? 'Generating Roadmap...' : 'Analyze Skill Gap'}
+          </button>
+        </div>
+        <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={aiConsent}
+            onChange={(e) => setAiConsent(e.target.checked)}
+            className="rounded border-slate-300 text-blue-600"
+          />
+          <span>Use Google Gemini AI to tailor roadmap steps (requires consent; uses local deterministic roadmap if unchecked)</span>
+        </label>
       </form>
 
       <ErrorBanner message={error} />

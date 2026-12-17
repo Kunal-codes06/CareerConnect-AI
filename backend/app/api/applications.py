@@ -3,7 +3,7 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user
 from app.database.session import get_db
@@ -31,6 +31,7 @@ def list_saved_jobs(
     """List jobs bookmarked by the authenticated user."""
     return (
         db.query(SavedJob)
+        .options(joinedload(SavedJob.job))
         .filter(SavedJob.user_id == current_user.id)
         .order_by(SavedJob.created_at.desc())
         .all()

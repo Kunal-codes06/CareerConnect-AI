@@ -1,5 +1,6 @@
 """Skill Gap Analysis and 7/30/60/90-day career roadmap endpoints."""
 
+from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends
@@ -38,8 +39,12 @@ def generate_skill_gap_report(
         q = q.filter(or_(*filters))
     relevant_jobs = q.limit(25).all()
 
+    if payload.ai_consent and not current_user.ai_processing_consent:
+        current_user.ai_processing_consent = True
+        current_user.ai_consent_updated_at = datetime.now(timezone.utc)
+
     agent = SkillGapAgent()
-    use_gemini = bool(payload.ai_consent and current_user.ai_processing_consent)
+    use_gemini = bool(payload.ai_consent or current_user.ai_processing_consent)
     result = agent.analyze(
         profile=profile,
         target_role=payload.target_role.strip(),

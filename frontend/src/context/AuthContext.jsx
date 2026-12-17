@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { authService } from '../services/api'
+import { authService, warmupBackend } from '../services/api'
 
 const AuthContext = createContext(null)
 
@@ -14,6 +14,10 @@ export function AuthProvider({ children }) {
   })
   const [token, setToken] = useState(() => localStorage.getItem('cc_access_token'))
   const [loading, setLoading] = useState(Boolean(localStorage.getItem('cc_access_token')))
+
+  useEffect(() => {
+    warmupBackend()
+  }, [])
 
   useEffect(() => {
     let active = true

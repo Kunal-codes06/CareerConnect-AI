@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Bot, Send, Trash2, User } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { advisorService, getApiErrorMessage } from '../services/api'
 import ErrorBanner from '../components/common/ErrorBanner'
 
@@ -13,10 +14,11 @@ const SUGGESTED_PROMPTS = [
 ]
 
 export default function CareerAdvisorPage() {
+  const { user } = useAuth()
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [includeResume, setIncludeResume] = useState(false)
-  const [aiConsent, setAiConsent] = useState(false)
+  const [aiConsent, setAiConsent] = useState(Boolean(user?.ai_processing_consent))
   const [followUps, setFollowUps] = useState([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')

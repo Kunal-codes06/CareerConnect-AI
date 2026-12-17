@@ -136,7 +136,7 @@ class LeverAdapter:
                     break
             return company_jobs, None
 
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with httpx.AsyncClient(timeout=6.0) as client:
             company_results = await asyncio.gather(
                 *(_fetch_company(client, handle) for handle in handles[:8])
             )

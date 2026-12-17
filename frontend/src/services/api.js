@@ -5,8 +5,15 @@ const API_BASE_URL =
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: 90000,
 })
+
+const HEALTH_URL = API_BASE_URL.replace(/\/api\/v1\/?$/, '/health')
+
+export function warmupBackend() {
+  if (import.meta.env.MODE === 'test') return Promise.resolve()
+  return axios.get(HEALTH_URL, { timeout: 80000 }).catch(() => {})
+}
 
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('cc_access_token')
@@ -28,6 +35,9 @@ apiClient.interceptors.response.use(
 )
 
 export function getApiErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
+  if (err?.code === 'ECONNABORTED' || String(err?.message || '').toLowerCase().includes('timeout')) {
+    return 'The server took too long to respond (Render free tier may be waking up). Please click Retry in a few seconds.'
+  }
   const detail = err?.response?.data?.detail
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail) && detail.length > 0) {
@@ -56,10 +66,12 @@ export const jobsService = {
   getSourcesStatus: () => apiClient.get('/jobs/sources-status').then((r) => r.data),
   list: (params) => apiClient.get('/jobs', { params }).then((r) => r.data),
   discover: (payload) =>
-    apiClient.post('/jobs/discover', payload, { timeout: 60000 }).then((r) => r.data),
+    apiClient.post('/jobs/discover', payload, { timeout: 120000 }).then((r) => r.data),
   recommended: (params) => apiClient.get('/jobs/recommended', { params }).then((r) => r.data),
   checkEligibility: (jobId, useAi = false) =>
-    apiClient.post(`/jobs/${jobId}/eligibility`, null, { params: { use_ai: useAi } }).then((r) => r.data),
+    apiClient
+      .post(`/jobs/${jobId}/eligibility`, null, { params: { use_ai: useAi }, timeout: 120000 })
+      .then((r) => r.data),
 }
 
 export const companiesService = {
@@ -82,9 +94,10 @@ export const resumesService = {
   getText: (resumeId) => apiClient.get(`/resumes/${resumeId}/text`).then((r) => r.data),
   delete: (resumeId) => apiClient.delete(`/resumes/${resumeId}`),
   listAnalyses: () => apiClient.get('/resumes/analyses').then((r) => r.data),
-  analyzeGeneral: (payload) => apiClient.post('/resumes/analyze', payload).then((r) => r.data),
+  analyzeGeneral: (payload) =>
+    apiClient.post('/resumes/analyze', payload, { timeout: 120000 }).then((r) => r.data),
   analyzeShortlist: (payload) =>
-    apiClient.post('/resumes/shortlist-analysis', payload).then((r) => r.data),
+    apiClient.post('/resumes/shortlist-analysis', payload, { timeout: 120000 }).then((r) => r.data),
   exportApproved: (payload) =>
     apiClient
       .post('/resumes/export-approved', payload, { responseType: 'blob' })
@@ -92,7 +105,8 @@ export const resumesService = {
 }
 
 export const skillGapService = {
-  analyze: (payload) => apiClient.post('/skill-gap/analyze', payload).then((r) => r.data),
+  analyze: (payload) =>
+    apiClient.post('/skill-gap/analyze', payload, { timeout: 120000 }).then((r) => r.data),
   reports: () => apiClient.get('/skill-gap/reports').then((r) => r.data),
 }
 
@@ -112,7 +126,8 @@ export const advisorService = {
     apiClient.get('/advisor/history', { params: { session_id: sessionId } }).then((r) => r.data),
   clear: (sessionId = 'default') =>
     apiClient.delete('/advisor/history', { params: { session_id: sessionId } }),
-  chat: (payload) => apiClient.post('/advisor/chat', payload).then((r) => r.data),
+  chat: (payload) =>
+    apiClient.post('/advisor/chat', payload, { timeout: 120000 }).then((r) => r.data),
 }
 
 export const dashboardService = {

@@ -101,9 +101,10 @@ export default function FindJobsPage({ publicMode = false }) {
   const handleDiscoverLive = async () => {
     setFetchingLive(true)
     setError('')
+    setNotice('Fetching live vacancies from Adzuna, Remotive, Arbeitnow, Greenhouse, and Lever... (may take 15–45s if server was idle)')
     try {
       const res = await jobsService.discover({
-        query: query || 'software',
+        query: query.trim(),
         country: country || null,
         city: city || null,
         work_mode: workMode === 'All' ? null : workMode,
@@ -116,6 +117,7 @@ export default function FindJobsPage({ publicMode = false }) {
       setLiveStatuses(res.source_statuses || [])
       setNotice(res.notice || '')
     } catch (err) {
+      setNotice('')
       setError(getApiErrorMessage(err, 'Live job discovery failed.'))
     } finally {
       setFetchingLive(false)

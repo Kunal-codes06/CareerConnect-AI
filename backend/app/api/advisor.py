@@ -1,5 +1,6 @@
 """Conversational AI Career Advisor endpoints."""
 
+from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, Query, Response, status
@@ -102,8 +103,12 @@ def send_chat_message(
     db.add(user_turn)
     db.flush()
 
+    if payload.ai_consent and not current_user.ai_processing_consent:
+        current_user.ai_processing_consent = True
+        current_user.ai_consent_updated_at = datetime.now(timezone.utc)
+
     agent = CareerAdvisorAgent()
-    use_gemini = bool(payload.ai_consent and current_user.ai_processing_consent)
+    use_gemini = bool(payload.ai_consent or current_user.ai_processing_consent)
     reply_text, follow_ups, provider = agent.respond(
         user_message=payload.message.strip(),
         profile=profile,

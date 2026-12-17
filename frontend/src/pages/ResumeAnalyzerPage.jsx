@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import {
   getApiErrorMessage,
   jobsService,
@@ -26,6 +27,7 @@ const MATCH_STATUS_VARIANT = {
 }
 
 export default function ResumeAnalyzerPage({ initialTab = 'audit' }) {
+  const { user, refreshUser } = useAuth()
   const [searchParams] = useSearchParams()
   const preselectedJobId = searchParams.get('jobId') || ''
 
@@ -39,7 +41,7 @@ export default function ResumeAnalyzerPage({ initialTab = 'audit' }) {
   const [customJobTitle, setCustomJobTitle] = useState('')
   const [customJobDesc, setCustomJobDesc] = useState('')
 
-  const [aiConsent, setAiConsent] = useState(false)
+  const [aiConsent, setAiConsent] = useState(Boolean(user?.ai_processing_consent))
   const [uploading, setUploading] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   const [error, setError] = useState('')

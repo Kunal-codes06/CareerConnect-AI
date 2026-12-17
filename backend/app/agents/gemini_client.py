@@ -35,7 +35,10 @@ class GeminiClient:
             return None
 
         try:
-            client = genai.Client(api_key=self.settings.GEMINI_API_KEY)
+            client = genai.Client(
+                api_key=self.settings.GEMINI_API_KEY,
+                http_options=types.HttpOptions(timeout=35000),
+            )
             config = types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=response_schema,
@@ -66,7 +69,10 @@ class GeminiClient:
         if not self.is_available:
             return None
         try:
-            client = genai.Client(api_key=self.settings.GEMINI_API_KEY)
+            client = genai.Client(
+                api_key=self.settings.GEMINI_API_KEY,
+                http_options=types.HttpOptions(timeout=35000),
+            )
             config = types.GenerateContentConfig(
                 temperature=temperature,
                 system_instruction=system_instruction,
